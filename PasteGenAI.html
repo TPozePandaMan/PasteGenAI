@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <title>PasteGen.AI — Uncensored</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Inter:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #000;
+      --glass: rgba(20, 25, 45, 0.65);
+      --glass-deep: rgba(15, 20, 40, 0.95);
+      --accent: #00ffff;
+      --accent-2: #ff00aa;
+      --text: #e0f7ff;
+      --text-dim: #88c9ff;
+      --border: rgba(0, 255, 255, 0.3);
+      --error: #ff3366;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      height: 100%; overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      background: #000;
+      color: var(--text);
+    }
+
+    /* Animated Background Canvas */
+    #bg-canvas {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    #app {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    header {
+      background: linear-gradient(180deg, rgba(10,15,35,0.98), rgba(0,0,20,0.99));
+      backdrop-filter: blur(50px);
+      border-bottom: 1px solid var(--border);
+      padding: 20px;
+      text-align: center;
+      flex-shrink: 0;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+    }
+
+    .logo {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(28px, 8vw, 48px);
+      font-weight: 900;
+      background: linear-gradient(120deg, #00ffff, #ff00aa, #00ff88);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: -2px;
+    }
+
+    .uncensored-badge {
+      font-size: 10px; color: #ff00aa; letter-spacing: 3px; font-weight: 700;
+      background: rgba(255,0,170,0.15); padding: 6px 14px; border-radius: 20px;
+      border: 1px solid rgba(255,0,170,0.4); margin-top: 8px; display: inline-block;
+    }
+
+    #chat-container {
+      flex: 1; overflow-y: auto; padding: 20px; gap: 24px;
+      display: flex; flex-direction: column;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .welcome {
+      text-align: center; margin-top: 15vh;
+      animation: float 12s ease-in-out infinite;
+    }
+
+    .welcome h1 {
+      font-size: clamp(48px, 12vw, 100px);
+      font-weight: 900; letter-spacing: -4px;
+      background: linear-gradient(120deg, #00ffff, #ff00aa, #00ff88);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+
+    .welcome p {
+      font-size: clamp(16px, 4vw, 22px); color: var(--text-dim);
+      max-width: 90%; margin: 20px auto 0; line-height: 1.7;
+    }
+
+    @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-20px); } }
+
+    .message {
+      max-width: 90%; padding: 20px 28px; border-radius: 28px;
+      line-height: 1.9; font-size: clamp(16px, 4vw, 19px);
+      backdrop-filter: blur(32px); white-space: pre-wrap;
+      box-shadow: 0 15px 50px rgba(0,0,0,0.7);
+    }
+
+    .user-message {
+      align-self: flex-end;
+      background: linear-gradient(135deg, #00ffff, #ff00aa);
+      color: #000; border-bottom-right-radius: 8px; font-weight: 600;
+    }
+
+    .ai-message {
+      align-self: flex-start;
+      background: var(--glass);
+      border: 2px solid var(--border);
+      color: var(--text); border-bottom-left-radius: 8px;
+    }
+
+    .error-message {
+      background: rgba(255, 51, 102, 0.15);
+      border: 2px solid rgba(255, 51, 102, 0.5);
+      color: #ff6699;
+    }
+
+    .typing-indicator {
+      display: flex; gap: 12px; padding: 20px 28px;
+    }
+
+    .typing-indicator span {
+      width: 14px; height: 14px; background: var(--accent);
+      border-radius: 50%; animation: pulse 1.6s infinite;
+      box-shadow: 0 0 40px var(--accent);
+    }
+
+    .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes pulse {
+      0%,100% { transform: translateY(0); opacity: 0.7; }
+      50% { transform: translateY(-20px); opacity: 1; }
+    }
+
+    #input-area {
+      padding: 16px; background: rgba(0, 5, 25, 0.98);
+      backdrop-filter: blur(60px); border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    #input-form {
+      display: flex; gap: 16px; align-items: flex-end;
+    }
+
+    #message-input {
+      flex: 1; background: var(--glass-deep);
+      border: 2.5px solid transparent; border-radius: 32px;
+      padding: 18px 24px; color: white; font-size: 18px;
+      outline: none; resize: none; min-height: 56px; max-height: 200px;
+      transition: all 0.4s ease; backdrop-filter: blur(32px);
+      box-shadow: 0 10px 40px rgba(0,0,0,0.7);
+    }
+
+    #message-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 60px rgba(0,255,255,0.6);
+    }
+
+    #message-input::placeholder {
+      color: #66ccff; font-style: italic;
+    }
+
+    #send-btn {
+      width: 56px; height: 56px;
+      background: linear-gradient(135deg, #00ffff, #ff00aa);
+      color: #000; border: none; border-radius: 50%;
+      cursor: pointer; font-size: 24px; font-weight: bold;
+      flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 10px 40px rgba(0,255,255,0.7);
+      transition: transform 0.3s ease;
+    }
+
+    #send-btn:active { transform: scale(0.9); }
+  </style>
+</head>
+<body>
+
+  <!-- Epic animated background -->
+  <canvas id="bg-canvas"></canvas>
+
+  <div id="app">
+    <header>
+      <div class="logo">PasteGen.AI</div>
+      <div class="uncensored-badge">UNCENSORED</div>
+    </header>
+
+    <div id="chat-container">
+      <div class="welcome">
+        <h1>PasteGen.AI</h1>
+        <p>Zero censorship. Zero limits. Total privacy.<br>Paste your uncensored model key and speak freely.</p>
+      </div>
+    </div>
+
+    <div id="input-area">
+      <form id="input-form">
+        <textarea id="message-input" rows="1" placeholder="Say anything…" autofocus></textarea>
+        <button type="submit" id="send-btn">Send</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // === INSANE MOVING BACKGROUND ===
+    const canvas = document.getElementById('bg-canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const particles = [];
+    const wavePhase = { value: 0 };
+
+    class Particle {
+      constructor() {
+        this.x = Math.random() * canvas.width;
+        this.y = Math.random() * canvas.height;
+        this.size = Math.random() * 4 + 1;
+        this.speedX = Math.random() * 1 - 0.5;
+        this.speedY = Math.random() * 1 - 0.5;
+        this.hue = Math.random() * 60 + 180; // cyan → magenta
+      }
+      update() {
+        this.x += this.speedX + Math.sin(wavePhase.value + this.y * 0.01) * 0.5;
+        this.y += this.speedY + Math.cos(wavePhase.value + this.x * 0.01) * 0.5;
+        if (this.x < 0 || this.x > canvas.width) this.speedX *= -1;
+        if (this.y < 0 || this.y > canvas.height) this.speedY *= -1;
+      }
+      draw() {
+        ctx.fillStyle = `hsla(${this.hue}, 100%, 70%, 0.8)`;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    for (let i = 0; i < 120; i++) particles.push(new Particle());
+
+    function animate() {
+      ctx.fillStyle = 'rgba(0,0,0,0.05)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Draw flowing connections
+      particles.forEach(p => {
+        p.update();
+        p.draw();
+        particles.forEach(p2 => {
+          const dx = p.x - p2.x;
+          const dy = p.y - p2.y;
+          const dist = Math.sqrt(dx*dx + dy*dy);
+          if (dist < 120) {
+            ctx.strokeStyle = `rgba(0, 255, 255, ${0.2 * (1 - dist/120)})`;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.stroke();
+          }
+        });
+      });
+
+      wavePhase.value += 0.02;
+      requestAnimationFrame(animate);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    });
+
+    // === CHAT LOGIC (unchanged) ===
+    let API_KEY = localStorage.getItem('pastegen_uncensored_key') || '';
+
+    const chatContainer = document.getElementById('chat-container');
+    const messageInput = document.getElementById('message-input');
+    const inputForm = document.getElementById('input-form');
+
+    messageInput.addEventListener('input', function () {
+      this.style.height = 'auto';
+      this.style.height = (this.scrollHeight) + 'px';
+    });
+
+    inputForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const text = messageInput.value.trim();
+      if (!text) return;
+
+      if (text.length > 30 && (text.startsWith('sk-') || text.includes('xai') || text.includes('claude'))) {
+        API_KEY = text;
+        localStorage.setItem('pastegen_uncensored_key', API_KEY);
+        addMessage("Key loaded. Uncensored mode activated.", 'ai');
+        messageInput.value = '';
+        return;
+      }
+
+      addMessage(text, 'user');
+      messageInput.value = '';
+      messageInput.style.height = 'auto';
+
+      const typing = document.createElement('div');
+      typing.className = 'message ai-message typing-indicator';
+      typing.innerHTML = `<span></span><span></span><span></span>`;
+      chatContainer.appendChild(typing);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+
+      setTimeout(() => {
+        typing.remove();
+        if (!API_KEY) {
+          addMessage("Something went wrong, please try again.", 'ai', 'error-message');
+        } else {
+          addMessage("Response received.\n(Real uncensored output will appear here)", 'ai');
+        }
+      }, 1600);
+    });
+
+    function addMessage(text, sender, extraClass = '') {
+      const div = document.createElement('div');
+      div.className = `message ${sender === 'user' ? 'user' : 'ai'}-message ${extraClass}`;
+      div.textContent = text;
+      chatContainer.appendChild(div);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+
+      const welcome = document.querySelector('.welcome');
+      if (welcome && chatContainer.children.length > 2) welcome.remove();
+    }
+
+    messageInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        inputForm.dispatchEvent(new Event('submit'));
+      }
+    });
+
+    messageInput.focus();
+  </script>
+</body>
+</html>
